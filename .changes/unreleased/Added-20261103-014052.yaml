@@ -1,3 +1,0 @@
-kind: Added
-body: 'Daily summaries: POST /api/days/{day}/summary sends the day''s transcript (with display names) to the LLM through LiteLLM and stores the result (migration 3); the day view returns the latest. Overview, conversations, and plans and to-dos that quote their lines. Configured by LITELLM_URL, LITELLM_API_KEY and SUMMARY_MODEL; off without a key.'
-time: 2026-11-03T01:40:52.235917571-08:00

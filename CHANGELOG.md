@@ -3,6 +3,12 @@
 Notable changes to this repository, newest first. Each PR adds a Changie
 fragment under `.changes/unreleased/`; merging to `main` releases them.
 
+## v0.3.0 - 2026-11-03
+
+### Added
+
+* Daily summaries: POST /api/days/{day}/summary sends the day's transcript (with display names) to the LLM through LiteLLM and stores the result (migration 3); the day view returns the latest. Overview, conversations, and plans and to-dos that quote their lines. Configured by LITELLM_URL, LITELLM_API_KEY and SUMMARY_MODEL; off without a key.
+
 ## v0.2.0 - 2026-11-03
 
 ### Added
