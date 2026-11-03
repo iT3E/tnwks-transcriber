@@ -1,0 +1,47 @@
+---
+name: "Release"
+
+# Managed by Copier from https://github.com/iT3E/app-repo-template (see
+# .copier-answers.yml). The logic is in the reusable workflow it calls, from
+# https://github.com/iT3E/github-workflows. The template pins that release
+# (@<sha> # vX.Y.Z), and a template release moves it here as a
+# `copier update` PR.
+#
+# Cuts a release from the Changie fragments a merged PR added: batch them
+# into .changes/<version>.md and CHANGELOG.md, commit, tag vX.Y.Z, publish a
+# GitHub Release, then dispatch build.yaml on the tag (a tag pushed
+# with GITHUB_TOKEN triggers nothing) so the tag's image is built. Runs when
+# a push to main touches .changes/unreleased/, and on demand to override the
+# bump. GitHub Free has no rulesets on private repos, so GITHUB_TOKEN can
+# push the release commit.
+on:
+  push:
+    branches: ["main"]
+    paths: [".changes/unreleased/**"]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump (auto follows the fragment kinds)"
+        type: choice
+        default: auto
+        options: [auto, patch, minor, major]
+
+permissions: {}
+
+# One release at a time, in merge order.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: release
+    permissions:
+      # push the release commit and tag, create the GitHub Release
+      contents: write
+      # dispatch build.yaml on the tag
+      actions: write
+    uses: iT3E/github-workflows/.github/workflows/release.yaml@45f64446efd0d5cd93e12c13fb594a3ab32dd0d2 # v1.0.0
+    with:
+      bump: ${{ inputs.bump || 'auto' }}
+      build-workflow: "build.yaml"

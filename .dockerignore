@@ -1,0 +1,6 @@
+# Deny everything, then allow only what the Dockerfile copies.
+**
+!Dockerfile
+!requirements.txt
+!constraints.txt
+!transcriber/*.py

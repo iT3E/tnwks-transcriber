@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+*.log
+.ruff_cache/
+
+# Audio, models and transcripts never get committed.
+*.ogg
+*.wav
+*.mp3
+*.mp4
+*.m4a
+models/
+audio/
+buffer/
