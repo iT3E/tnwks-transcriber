@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# The image tests (build.yaml's image job and `task test` call this with
+# IMAGE_REF set to the locally built image):
+#   1. the CLI answers --help, and the image runs as uid 1000
+#   2. the unit tests, inside the image
+#   3. the integration tests, inside the image, against a throwaway Postgres
+#      with pgvector (the CI Postgres service has no pgvector, so this
+#      starts its own on 127.0.0.1:${TEST_PG_PORT:-55433})
+set -euo pipefail
+
+image="${IMAGE_REF:?IMAGE_REF must name the image to test}"
+port="${TEST_PG_PORT:-55433}"
+tests="$(cd "$(dirname "${BASH_SOURCE[0]}")/../tests" && pwd)"
+pg="transcriber-test-pg-$$"
+
+docker run --rm "$image" --help >/dev/null
+test "$(docker run --rm --entrypoint id "$image" -u)" = 1000
+
+run_tests() {
+  docker run --rm --network host -v "$tests:/tests:ro" "$@" --entrypoint python3 "$image" \
+    -m unittest discover -s /tests -v
+}
+
+echo "--- unit tests"
+run_tests
+
+echo "--- integration tests (pgvector on 127.0.0.1:$port)"
+trap 'docker rm -f "$pg" >/dev/null 2>&1 || true' EXIT
+# renovate: datasource=docker depName=pgvector/pgvector
+docker run -d --name "$pg" -e POSTGRES_PASSWORD=test -p "127.0.0.1:$port:5432" pgvector/pgvector:0.8.2-pg18 >/dev/null
+for _ in $(seq 1 60); do
+  docker exec "$pg" pg_isready -q -h 127.0.0.1 -U postgres && break
+  sleep 1
+done
+docker exec "$pg" pg_isready -q -h 127.0.0.1 -U postgres
+run_tests -e "TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:$port/postgres"

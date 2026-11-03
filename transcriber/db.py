@@ -98,6 +98,13 @@ MIGRATIONS: list[str] = [
           LEFT JOIN recording_speakers rs
                  ON rs.recording_id = s.recording_id AND rs.cluster = s.cluster;
     """,
+    # 2: a display name per speaker, set in the web UI. Runtime data only:
+    # it lives in this database, never in git or the image. The id stays
+    # the neutral key everything references.
+    """
+    ALTER TABLE speakers ADD COLUMN display_name text
+        CHECK (display_name IS NULL OR length(display_name) BETWEEN 1 AND 64);
+    """,
 ]
 
 
@@ -422,13 +429,13 @@ class DB:
                     )
         return changed
 
-    # -- reads for the CLI
+    # -- reads for the CLI and the web API
 
     def speakers(self) -> list[dict]:
         with self.conn() as c:
             return c.execute(
                 """
-                SELECT sp.id,
+                SELECT sp.id, sp.display_name,
                        (SELECT count(*) FROM speaker_samples ss WHERE ss.speaker_id = sp.id) AS samples,
                        (SELECT count(*) FROM recording_speakers rs WHERE rs.speaker_id = sp.id) AS clusters,
                        (SELECT round(sum(speech_s)::numeric / 60, 1) FROM recording_speakers rs
@@ -484,6 +491,118 @@ class DB:
                 "ORDER BY started_at LIMIT 500",
                 (days,),
             ).fetchall()
+
+    # -- web API
+
+    def days(self, tz: str, limit: int) -> list[dict]:
+        """Days with clips, newest first, in the local time zone."""
+        with self.conn() as c:
+            return c.execute(
+                """
+                SELECT (r.started_at AT TIME ZONE %s)::date AS day,
+                       count(*) AS recordings,
+                       coalesce(sum(r.duration_s), 0) AS audio_s,
+                       count(*) FILTER (WHERE r.status = 'pending' OR r.status = 'processing') AS pending,
+                       coalesce(sum((SELECT count(*) FROM segments s WHERE s.recording_id = r.id)), 0) AS lines
+                  FROM recordings r
+                 GROUP BY 1 ORDER BY 1 DESC LIMIT %s
+                """,
+                (tz, limit),
+            ).fetchall()
+
+    def recordings_between(self, start, end) -> list[dict]:
+        with self.conn() as c:
+            return c.execute(
+                "SELECT id, camera, started_at, ended_at, duration_s, status, error, "
+                "audio_path IS NOT NULL AS has_audio FROM recordings "
+                "WHERE started_at >= %s AND started_at < %s ORDER BY started_at",
+                (start, end),
+            ).fetchall()
+
+    def recording(self, rec_id: str) -> dict | None:
+        with self.conn() as c:
+            return c.execute(
+                "SELECT id, camera, started_at, ended_at, duration_s, status, error, audio_path, "
+                "audio_path IS NOT NULL AS has_audio FROM recordings WHERE id = %s",
+                (rec_id,),
+            ).fetchone()
+
+    def clusters_for(self, rec_ids: list) -> list[dict]:
+        if not rec_ids:
+            return []
+        with self.conn() as c:
+            return c.execute(
+                "SELECT rs.recording_id, rs.cluster, rs.speech_s, rs.speaker_id, sp.display_name, "
+                "rs.similarity, rs.source, rs.embedding IS NOT NULL AS has_embedding "
+                "FROM recording_speakers rs LEFT JOIN speakers sp ON sp.id = rs.speaker_id "
+                "WHERE rs.recording_id = ANY(%s) ORDER BY rs.recording_id, rs.cluster",
+                (rec_ids,),
+            ).fetchall()
+
+    def lines_for(self, rec_ids: list) -> list[dict]:
+        if not rec_ids:
+            return []
+        with self.conn() as c:
+            return c.execute(
+                "SELECT recording_id, idx, start_s, end_s, started_at, cluster, text FROM segments "
+                "WHERE recording_id = ANY(%s) ORDER BY recording_id, idx",
+                (rec_ids,),
+            ).fetchall()
+
+    def cluster_turns(self, rec_id: str, cluster: str) -> list[tuple[float, float]]:
+        with self.conn() as c:
+            rows = c.execute(
+                "SELECT start_s, end_s FROM segments WHERE recording_id = %s AND cluster = %s ORDER BY idx",
+                (rec_id, cluster),
+            ).fetchall()
+        return [(float(r["start_s"]), float(r["end_s"])) for r in rows]
+
+    def search(self, q: str, limit: int) -> list[dict]:
+        with self.conn() as c:
+            return c.execute(
+                """
+                SELECT t.started_at, t.camera, t.speaker, sp.display_name, t.text, t.recording_id, t.cluster
+                  FROM transcript t LEFT JOIN speakers sp ON sp.id = t.speaker
+                 WHERE to_tsvector('english', t.text) @@ websearch_to_tsquery('english', %s)
+                 ORDER BY t.started_at DESC LIMIT %s
+                """,
+                (q, limit),
+            ).fetchall()
+
+    def create_speaker(self, speaker_id: str, display_name: str | None) -> None:
+        with self.conn() as c:
+            c.execute(
+                "INSERT INTO speakers (id, display_name) VALUES (%s, %s)",
+                (speaker_id, display_name),
+            )
+
+    def next_speaker_id(self, prefix: str = "person") -> str:
+        """The next free neutral key: person1, person2, ..."""
+        with self.conn() as c:
+            rows = c.execute(
+                "SELECT id FROM speakers WHERE id ~ %s", (f"^{prefix}[0-9]+$",)
+            ).fetchall()
+        used = {int(r["id"][len(prefix) :]) for r in rows}
+        n = 1
+        while n in used:
+            n += 1
+        return f"{prefix}{n}"
+
+    def set_display_name(self, speaker_id: str, display_name: str | None) -> int:
+        with self.conn() as c:
+            return c.execute(
+                "UPDATE speakers SET display_name = %s WHERE id = %s",
+                (display_name, speaker_id),
+            ).rowcount
+
+    def speaker_exists(self, speaker_id: str) -> bool:
+        with self.conn() as c:
+            return (
+                c.execute(
+                    "SELECT 1 FROM speakers WHERE id = %s", (speaker_id,)
+                ).fetchone()
+                is not None
+            )
 
     def clear_audio(self, rec_id: str) -> None:
         with self.conn() as c:
