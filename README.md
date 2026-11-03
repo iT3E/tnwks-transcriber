@@ -110,9 +110,20 @@ OpenAPI at `/api/openapi.json`, interactive docs at `/api/docs`.
 | `PUT /api/recordings/{id}/clusters/{cluster}/speaker` | enroll: this cluster is that speaker, then every automatic label is re-matched |
 | `DELETE /api/recordings/{id}/clusters/{cluster}/speaker` | undo an enroll, then re-match |
 | `GET /api/search?q=` | full-text search over the transcripts (web search syntax) |
+| `POST /api/days/{yyyy-mm-dd}/summary` | summarize that day with the LLM and store it; the day view returns the latest. 503 without `LITELLM_API_KEY`, 409 on a day with nothing transcribed, 502 if the LLM fails |
 
 Display names live in the `speakers` table: runtime data, never in git or
 the image. Everything else keys on the neutral id.
+
+### Summaries
+
+A summary sends the day's whole transcript, with the display names, to the
+model behind LiteLLM (`SUMMARY_MODEL`), so it leaves the house if that model
+does. The prompt (`transcriber/summary.py`, `PROMPT_VERSION`) asks for an
+overview, each conversation in a sentence or two, and plans and to-dos, each
+quoting the line and time it came from; unknown speakers stay unknown and
+garbled lines are called unclear. The result is plain text, stored in
+`summaries` (every run is kept; the newest is shown) and rendered as text.
 
 ## Configuration
 
@@ -143,6 +154,10 @@ the image. Everything else keys on the neutral id.
 | `WEB_PORT` | `8081` | `web`: the API |
 | `TIMEZONE` | `$TZ`, else `UTC` | `web`: the local time zone a day is counted in |
 | `CACHE_DIR` | `/tmp/clip-cache` | `web`: per-speaker audio cuts |
+| `LITELLM_URL` | `http://litellm.ai.svc.cluster.local:4000` | `web`: summaries (OpenAI-compatible API) |
+| `LITELLM_API_KEY` | | `web`: a LiteLLM key; without it summaries are off |
+| `SUMMARY_MODEL` | `claude-sonnet` | the LiteLLM model name |
+| `SUMMARY_MAX_CHARS`, `SUMMARY_TIMEOUT_S` | `400000`, `150` | transcript cap (the rest is cut, and marked) and request timeout |
 | `LOG_LEVEL` | `INFO` | |
 
 ## Storage
@@ -153,6 +168,7 @@ the image. Everything else keys on the neutral id.
 | `segments` | speaker turns: text, offsets in the clip, wall-clock `started_at`, cluster label |
 | `recording_speakers` | each clip's clusters: speech seconds, embedding, matched speaker, similarity, `auto`/`manual` |
 | `speakers`, `speaker_samples` | enrolled ids and the embeddings their voiceprints are built from |
+| `summaries` | the day summaries: day, model, prompt version, lines in, tokens, the text |
 | `transcript` (view) | `started_at, ended_at, camera, speaker, text, ...` |
 
 Full-text search: `segments` has a GIN index on `to_tsvector('english', text)`.

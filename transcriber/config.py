@@ -103,6 +103,14 @@ class Config:
     # web: the API for the frontend, its port, the local time zone that
     # defines a "day", and where per-speaker audio cuts are cached.
     web_port: int = 8081
+
+    # Daily summaries through LiteLLM (OpenAI-compatible). Without an API
+    # key the summary endpoint answers 503.
+    litellm_url: str = "http://litellm.ai.svc.cluster.local:4000"
+    litellm_api_key: str = ""
+    summary_model: str = "claude-sonnet"
+    summary_max_chars: int = 400_000
+    summary_timeout_s: float = 150.0
     timezone: str = "UTC"
     cache_dir: str = "/tmp/clip-cache"
     log_level: str = "INFO"
@@ -155,6 +163,11 @@ class Config:
             ),
             http_port=_int(env, "HTTP_PORT", cls.http_port),
             web_port=_int(env, "WEB_PORT", cls.web_port),
+            litellm_url=env.get("LITELLM_URL", cls.litellm_url).rstrip("/"),
+            litellm_api_key=env.get("LITELLM_API_KEY", ""),
+            summary_model=env.get("SUMMARY_MODEL", cls.summary_model),
+            summary_max_chars=_int(env, "SUMMARY_MAX_CHARS", cls.summary_max_chars),
+            summary_timeout_s=_float(env, "SUMMARY_TIMEOUT_S", cls.summary_timeout_s),
             timezone=(env.get("TIMEZONE") or env.get("TZ") or cls.timezone).strip(),
             cache_dir=env.get("CACHE_DIR", cls.cache_dir),
             log_level=env.get("LOG_LEVEL", cls.log_level).upper(),

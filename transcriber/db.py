@@ -105,6 +105,22 @@ MIGRATIONS: list[str] = [
     ALTER TABLE speakers ADD COLUMN display_name text
         CHECK (display_name IS NULL OR length(display_name) BETWEEN 1 AND 64);
     """,
+    # 3: daily summaries from the LLM, newest kept per regeneration.
+    """
+    CREATE TABLE summaries (
+        id              bigserial PRIMARY KEY,
+        day             date NOT NULL,
+        created_at      timestamptz NOT NULL DEFAULT now(),
+        model           text NOT NULL,
+        prompt_version  int NOT NULL,
+        input_lines     int NOT NULL,
+        truncated       boolean NOT NULL DEFAULT false,
+        input_tokens    int,
+        output_tokens   int,
+        content         text NOT NULL
+    );
+    CREATE INDEX summaries_day_idx ON summaries (day, created_at DESC);
+    """,
 ]
 
 
@@ -603,6 +619,52 @@ class DB:
                 ).fetchone()
                 is not None
             )
+
+    # -- summaries
+
+    def day_transcript(self, start, end) -> list[dict]:
+        """Every line of the day's clips, with speaker names, in time order."""
+        with self.conn() as c:
+            return c.execute(
+                """
+                SELECT r.id AS recording_id, r.camera, r.started_at AS clip_started_at, r.duration_s,
+                       s.started_at, s.cluster, s.text, rs.speaker_id, sp.display_name
+                  FROM recordings r
+                  JOIN segments s ON s.recording_id = r.id
+                  LEFT JOIN recording_speakers rs ON rs.recording_id = s.recording_id AND rs.cluster = s.cluster
+                  LEFT JOIN speakers sp ON sp.id = rs.speaker_id
+                 WHERE r.started_at >= %s AND r.started_at < %s
+                 ORDER BY r.started_at, s.idx
+                """,
+                (start, end),
+            ).fetchall()
+
+    def save_summary(self, day, model: str, prompt_version: int, input_lines: int, truncated: bool,
+                     input_tokens, output_tokens, content: str) -> dict:  # fmt: skip
+        with self.conn() as c:
+            return c.execute(
+                "INSERT INTO summaries (day, model, prompt_version, input_lines, truncated, input_tokens, "
+                "output_tokens, content) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
+                "RETURNING day, created_at, model, input_lines, truncated, content",
+                (
+                    day,
+                    model,
+                    prompt_version,
+                    input_lines,
+                    truncated,
+                    input_tokens,
+                    output_tokens,
+                    content,
+                ),
+            ).fetchone()
+
+    def latest_summary(self, day) -> dict | None:
+        with self.conn() as c:
+            return c.execute(
+                "SELECT day, created_at, model, input_lines, truncated, content FROM summaries "
+                "WHERE day = %s ORDER BY created_at DESC LIMIT 1",
+                (day,),
+            ).fetchone()
 
     def clear_audio(self, rec_id: str) -> None:
         with self.conn() as c:

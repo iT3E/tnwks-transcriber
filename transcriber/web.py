@@ -25,6 +25,14 @@ from pydantic import BaseModel, Field
 from .config import Config
 from .db import DB
 from .speakers import valid_speaker_id
+from .summary import (
+    PROMPT_VERSION,
+    ClipLines,
+    SummaryError,
+    build_transcript,
+    complete,
+    speaker_label,
+)
 
 log = logging.getLogger(__name__)
 
@@ -114,10 +122,21 @@ class DaySummary(BaseModel):
     lines: int
 
 
+class Summary(BaseModel):
+    day: date
+    created_at: datetime
+    model: str
+    input_lines: int
+    truncated: bool
+    content: str
+
+
 class Day(BaseModel):
     day: date
     timezone: str
     recordings: list[Recording]
+    summary: Summary | None = None
+    summaries_enabled: bool = False
 
 
 class Speaker(BaseModel):
@@ -236,11 +255,69 @@ def create_app(cfg: Config, db: DB | None = None) -> FastAPI:
     @app.get("/api/days/{day}", response_model=Day)
     def day(day: date):
         start, end = day_bounds(day, tz)
+        latest = db.latest_summary(day)
         return Day(
             day=day,
             timezone=cfg.timezone,
             recordings=_recordings(db.recordings_between(start, end)),
+            summary=Summary(**latest) if latest else None,
+            summaries_enabled=bool(cfg.litellm_api_key),
         )
+
+    @app.post("/api/days/{day}/summary", response_model=Summary, status_code=201)
+    def summarize(day: date):
+        """Summarize the day's transcript with the LLM (LiteLLM) and store it."""
+        if not cfg.litellm_api_key:
+            raise HTTPException(
+                503, "summaries are not configured (no LITELLM_API_KEY)"
+            )
+        start, end = day_bounds(day, tz)
+        clips: dict = {}
+        for r in db.day_transcript(start, end):
+            clip = clips.get(r["recording_id"])
+            if clip is None:
+                clip = clips[r["recording_id"]] = ClipLines(
+                    r["clip_started_at"], r["camera"], r["duration_s"], []
+                )
+            clip_time = r["clip_started_at"].astimezone(tz).strftime("%-I:%M %p")
+            who = speaker_label(
+                r["display_name"], r["speaker_id"], r["cluster"], clip_time
+            )
+            clip.lines.append((r["started_at"], who, r["text"]))
+        transcript, n, truncated = build_transcript(
+            day, list(clips.values()), tz, cfg.summary_max_chars
+        )
+        if n == 0:
+            raise HTTPException(409, "nothing was transcribed on this day")
+        try:
+            out = complete(
+                cfg.litellm_url,
+                cfg.litellm_api_key,
+                cfg.summary_model,
+                transcript,
+                cfg.summary_timeout_s,
+            )
+        except SummaryError as e:
+            log.error("summary for %s failed: %s", day, e)
+            raise HTTPException(502, str(e)) from e
+        row = db.save_summary(
+            day,
+            out["model"],
+            PROMPT_VERSION,
+            n,
+            truncated,
+            out["input_tokens"],
+            out["output_tokens"],
+            out["content"],
+        )
+        log.info(
+            "summary for %s: %d lines, %s in / %s out tokens",
+            day,
+            n,
+            out["input_tokens"],
+            out["output_tokens"],
+        )
+        return Summary(**row)
 
     @app.get("/api/recordings/{rec_id}", response_model=Recording)
     def recording(rec_id: str):
