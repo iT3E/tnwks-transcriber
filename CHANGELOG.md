@@ -3,6 +3,12 @@
 Notable changes to this repository, newest first. Each PR adds a Changie
 fragment under `.changes/unreleased/`; merging to `main` releases them.
 
+## v0.2.0 - 2026-11-03
+
+### Added
+
+* web: the JSON API for the frontend, under /api (days, clips with speakers and lines, seekable clip audio, one speaker's turns as audio, speakers with display names, enroll and unenroll, full-text search). Speakers get an editable display name (schema migration 2). bin/image-test now also runs integration tests on a throwaway pgvector Postgres.
+
 ## v0.1.0 - 2026-11-03
 
 ### Added
