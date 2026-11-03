@@ -51,6 +51,7 @@ The entrypoint is `python3 -m transcriber`:
 | Command | What |
 | --- | --- |
 | `run` | the service |
+| `web` | the JSON API for the frontend (see [Web API](#web-api)) |
 | `selfcheck` | env, writable dirs, database (`vector` extension, migrations), MQTT login, `HF_TOKEN` set. Never downloads a model |
 | `migrate` | apply schema migrations (`run` does this too) |
 | `recent [--limit N] [--camera C]` | latest transcript lines |
@@ -88,6 +89,31 @@ the wrong person, `unenroll` the bad sample, or raise
 `SPEAKER_MATCH_THRESHOLD`. `show` prints each cluster's similarity to help
 tune it.
 
+## Web API
+
+`web` serves the JSON API the frontend
+([tnwks-transcriber-web](https://github.com/iT3E/tnwks-transcriber-web))
+calls, under `/api`, on `WEB_PORT`. It runs as a second container in the
+pod: it shares the audio volume and the database, and never loads a model.
+It has no auth of its own; the ingress puts oauth2-proxy in front of it.
+OpenAPI at `/api/openapi.json`, interactive docs at `/api/docs`.
+
+| Method and path | What |
+| --- | --- |
+| `GET /api/days` | days with clips, newest first (local `TIMEZONE`): clips, lines, audio seconds, still pending |
+| `GET /api/days/{yyyy-mm-dd}` | that day's clips, each with its speaker clusters and lines |
+| `GET /api/recordings/{id}` | one clip |
+| `GET /api/recordings/{id}/audio` | the clip (Ogg Opus; range requests, so players can seek) |
+| `GET /api/recordings/{id}/clusters/{cluster}/audio` | only that speaker's turns, back to back (cut once, cached in `CACHE_DIR`) |
+| `GET /api/speakers`, `POST /api/speakers` | list; create from a display name (the id is the next free `personN`, or a given neutral key) |
+| `PATCH /api/speakers/{id}`, `DELETE /api/speakers/{id}` | rename; delete (its labels fall back to unknown) |
+| `PUT /api/recordings/{id}/clusters/{cluster}/speaker` | enroll: this cluster is that speaker, then every automatic label is re-matched |
+| `DELETE /api/recordings/{id}/clusters/{cluster}/speaker` | undo an enroll, then re-match |
+| `GET /api/search?q=` | full-text search over the transcripts (web search syntax) |
+
+Display names live in the `speakers` table: runtime data, never in git or
+the image. Everything else keys on the neutral id.
+
 ## Configuration
 
 | Env | Default | |
@@ -114,6 +140,9 @@ tune it.
 | `SPEAKER_MATCH_THRESHOLD` | `0.5` | cosine similarity to a voiceprint |
 | `MIN_SPEAKER_SECONDS` | `2` | clusters with less speech aren't matched |
 | `HTTP_PORT` | `8080` | `/metrics`, `/healthz` |
+| `WEB_PORT` | `8081` | `web`: the API |
+| `TIMEZONE` | `$TZ`, else `UTC` | `web`: the local time zone a day is counted in |
+| `CACHE_DIR` | `/tmp/clip-cache` | `web`: per-speaker audio cuts |
 | `LOG_LEVEL` | `INFO` | |
 
 ## Storage
@@ -145,8 +174,14 @@ at 0.73 and 0.79 after one enrollment each. Test with distinct voices.
 
 ## Tests
 
+`task test` builds the image and runs `bin/image-test` on it, as CI does:
+the CLI and uid checks, the unit tests in the image, then the integration
+tests (schema, queue, enrollment and the web API) in the image against a
+throwaway pgvector Postgres it starts on `127.0.0.1:55433`. All test data
+is synthetic.
+
 ```bash
-docker build -t tnwks-transcriber:dev .
-docker run --rm -v "$PWD/tests:/tests:ro" --entrypoint python3 tnwks-transcriber:dev \
-  -m unittest discover -s /tests -v
+task test
+# or, on an image you built:
+IMAGE_REF=tnwks-transcriber:dev bin/image-test
 ```

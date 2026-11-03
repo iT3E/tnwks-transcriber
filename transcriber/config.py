@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 class ConfigError(ValueError):
@@ -98,6 +99,12 @@ class Config:
     min_speaker_seconds: float = 2.0
 
     http_port: int = 8080
+
+    # web: the API for the frontend, its port, the local time zone that
+    # defines a "day", and where per-speaker audio cuts are cached.
+    web_port: int = 8081
+    timezone: str = "UTC"
+    cache_dir: str = "/tmp/clip-cache"
     log_level: str = "INFO"
 
     @classmethod
@@ -147,6 +154,9 @@ class Config:
                 env, "MIN_SPEAKER_SECONDS", cls.min_speaker_seconds
             ),
             http_port=_int(env, "HTTP_PORT", cls.http_port),
+            web_port=_int(env, "WEB_PORT", cls.web_port),
+            timezone=(env.get("TIMEZONE") or env.get("TZ") or cls.timezone).strip(),
+            cache_dir=env.get("CACHE_DIR", cls.cache_dir),
             log_level=env.get("LOG_LEVEL", cls.log_level).upper(),
         )
         if cfg.segment_seconds < 1:
@@ -157,6 +167,10 @@ class Config:
             raise ConfigError(
                 "BUFFER_SECONDS is too small for PRE_ROLL_SECONDS and SEGMENT_SECONDS"
             )
+        try:
+            ZoneInfo(cfg.timezone)
+        except (ZoneInfoNotFoundError, ValueError) as e:
+            raise ConfigError(f"TIMEZONE: unknown time zone {cfg.timezone!r}") from e
         if cfg.audio_retention_days < 0:
             raise ConfigError("AUDIO_RETENTION_DAYS must be 0 (keep) or more")
         return cfg

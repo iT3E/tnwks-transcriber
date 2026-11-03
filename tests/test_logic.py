@@ -19,6 +19,12 @@ from transcriber.config import Config, ConfigError, parse_cameras
 from transcriber.service import parse_topic
 from transcriber.speakers import assign, valid_speaker_id, voiceprints
 from transcriber.turns import build_turns, speech_seconds
+from transcriber.web import (
+    clean_display_name,
+    day_bounds,
+    merge_intervals,
+    select_filter,
+)
 
 BASE_ENV = {"DATABASE_URL": "postgresql://u@h/db"}
 
@@ -244,6 +250,58 @@ class TestTopics(unittest.TestCase):
             "frigate/cam/audio/speech/x",
         ):
             self.assertIsNone(parse_topic("frigate", t))
+
+
+class TestWebHelpers(unittest.TestCase):
+    def test_day_bounds_dst(self):
+        from datetime import date, timezone
+        from zoneinfo import ZoneInfo
+
+        tz = ZoneInfo("America/Los_Angeles")
+
+        def hours(day):
+            # Compare in UTC: Python subtracts same-tzinfo datetimes as wall time.
+            start, end = day_bounds(day, tz)
+            return (
+                end.astimezone(timezone.utc) - start.astimezone(timezone.utc)
+            ).total_seconds() / 3600
+
+        # The day the clocks go back is 25 hours long; the next one is 24.
+        self.assertEqual(hours(date(2026, 11, 1)), 25)
+        self.assertEqual(hours(date(2026, 11, 3)), 24)
+        self.assertEqual(
+            day_bounds(date(2026, 11, 3), tz)[0].utcoffset().total_seconds(), -8 * 3600
+        )
+
+    def test_merge_intervals(self):
+        self.assertEqual(
+            merge_intervals([(5, 6), (0, 1), (1.1, 2), (2.5, 2.4)]),
+            [(0, 2), (2.4, 2.5), (5, 6)],
+        )
+        self.assertEqual(merge_intervals([]), [])
+
+    def test_select_filter(self):
+        f = select_filter([(0.1, 1.0), (3.0, 4.5)])
+        self.assertEqual(
+            f, "aselect='between(t,0.000,1.150)+between(t,2.850,4.650)',asetpts=N/SR/TB"
+        )
+
+    def test_clean_display_name(self):
+        self.assertEqual(clean_display_name("  A   B "), "A B")
+        self.assertIsNone(clean_display_name("   "))
+        self.assertIsNone(clean_display_name(None))
+
+    def test_timezone_config(self):
+        cfg = Config.from_env({**BASE_ENV, "TZ": "America/Los_Angeles"})
+        self.assertEqual(cfg.timezone, "America/Los_Angeles")
+        self.assertEqual(
+            Config.from_env(
+                {**BASE_ENV, "TIMEZONE": "UTC", "TZ": "Asia/Tokyo"}
+            ).timezone,
+            "UTC",
+        )
+        with self.assertRaises(ConfigError):
+            Config.from_env({**BASE_ENV, "TIMEZONE": "Mars/Base"})
 
 
 if __name__ == "__main__":

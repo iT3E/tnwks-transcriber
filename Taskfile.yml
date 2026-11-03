@@ -49,7 +49,7 @@ tasks:
       - docker build -t app-test:dev .
       - |
         export IMAGE_REF=app-test:dev
-        docker run --rm "$IMAGE_REF" --help >/dev/null && test "$(docker run --rm --entrypoint id "$IMAGE_REF" -u)" = 1000 && docker run --rm -v "$PWD/tests:/tests:ro" --entrypoint python3 "$IMAGE_REF" -m unittest discover -s /tests -v
+        bin/image-test
 
   format:
     desc: ruff format the given files (task format -- FILES)

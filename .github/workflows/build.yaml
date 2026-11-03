@@ -45,6 +45,6 @@ jobs:
       push-main: false
       privacy-gate: history
       test-command: |
-        docker run --rm "$IMAGE_REF" --help >/dev/null && test "$(docker run --rm --entrypoint id "$IMAGE_REF" -u)" = 1000 && docker run --rm -v "$PWD/tests:/tests:ro" --entrypoint python3 "$IMAGE_REF" -m unittest discover -s /tests -v
+        bin/image-test
     secrets:
       PRIVACY_TERMS: ${{ secrets.PRIVACY_TERMS }}

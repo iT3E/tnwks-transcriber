@@ -5,9 +5,7 @@ extra_test_command: ''
 has_image: true
 image_name: ''
 image_push_main: false
-image_test_command: docker run --rm "$IMAGE_REF" --help >/dev/null && test "$(docker
-    run --rm --entrypoint id "$IMAGE_REF" -u)" = 1000 && docker run --rm -v "$PWD/tests:/tests:ro"
-    --entrypoint python3 "$IMAGE_REF" -m unittest discover -s /tests -v
+image_test_command: bin/image-test
 image_test_postgres: false
 language: python
 python_version: '3.12'

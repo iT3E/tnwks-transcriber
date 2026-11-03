@@ -35,6 +35,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("run", help="run the service")
+    sub.add_parser("web", help="run the JSON API for the frontend (WEB_PORT)")
     sub.add_parser("selfcheck", help="check env, dirs, database and MQTT, then exit")
     sub.add_parser("migrate", help="apply database migrations")
     sub.add_parser("speakers", help="list enrolled speakers")
@@ -106,6 +107,11 @@ def main(argv: list[str] | None = None) -> int:
         from .service import run
 
         return run(cfg)
+
+    if args.cmd == "web":
+        from .web import run as run_web
+
+        return run_web(cfg)
 
     db = _db(cfg)
 
