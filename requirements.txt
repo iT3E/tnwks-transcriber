@@ -1,0 +1,7 @@
+# Top-level dependencies. torch/torchaudio/torchvision are installed first
+# from the CPU-only index (see Dockerfile) at the versions whisperx pins, so
+# none of the CUDA wheels end up in the image. Transitive pins: constraints.txt.
+whisperx==3.8.6
+paho-mqtt==2.1.0
+psycopg[binary]==3.3.7
+prometheus-client==0.26.0
