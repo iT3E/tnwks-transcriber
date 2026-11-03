@@ -241,6 +241,51 @@ class TestDatabaseAndAPI(unittest.TestCase):
         ]
         self.assertEqual(got, [None, None, None, None])
 
+        # Summaries: off without a key, nothing on an empty day, then one
+        # stored and shown on the day, built from the names in use.
+        self.assertEqual(self.api.post(f"/api/days/{day}/summary").status_code, 503)
+        # Label one voice again so the names in use reach the model.
+        self.api.put(
+            f"/api/recordings/{r1}/clusters/SPEAKER_00/speaker",
+            json={"speaker_id": "person1"},
+        )
+        from fake_llm import FakeLLM
+        from fastapi.testclient import TestClient
+
+        from transcriber.web import create_app
+
+        llm = FakeLLM(reply="Overview\nA delivery at the door.")
+        try:
+            cfg = self.cfg.__class__(
+                **{
+                    **self.cfg.__dict__,
+                    "litellm_url": llm.url,
+                    "litellm_api_key": "sk-test",
+                }
+            )
+            api = TestClient(create_app(cfg, self.db))
+            self.assertTrue(api.get(f"/api/days/{day}").json()["summaries_enabled"])
+            self.assertEqual(api.post("/api/days/2026-11-01/summary").status_code, 409)
+            r = api.post(f"/api/days/{day}/summary")
+            self.assertEqual(r.status_code, 201, r.text)
+            self.assertEqual(
+                (r.json()["content"], r.json()["input_lines"]),
+                ("Overview\nA delivery at the door.", 6),
+            )
+            sent = llm.requests[-1]["body"]["messages"][1]["content"]
+            self.assertIn("Renamed", sent)  # display names go out
+            self.assertIn("Unknown", sent)  # unlabeled voices stay unknown
+            self.assertIn("did the package arrive", sent)
+            got = api.get(f"/api/days/{day}").json()["summary"]
+            self.assertEqual(got["content"], "Overview\nA delivery at the door.")
+            llm.status = 500
+            self.assertEqual(api.post(f"/api/days/{day}/summary").status_code, 502)
+            self.assertEqual(
+                api.get(f"/api/days/{day}").json()["summary"]["content"], got["content"]
+            )
+        finally:
+            llm.close()
+
         # Retention: the clip file goes, the transcript stays.
         with self.db.conn() as c:
             c.execute(

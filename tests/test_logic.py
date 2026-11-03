@@ -304,5 +304,92 @@ class TestWebHelpers(unittest.TestCase):
             Config.from_env({**BASE_ENV, "TIMEZONE": "Mars/Base"})
 
 
+class TestSummary(unittest.TestCase):
+    def setUp(self):
+        from zoneinfo import ZoneInfo
+
+        self.tz = ZoneInfo("America/Los_Angeles")
+
+    def test_labels(self):
+        from transcriber.summary import camera_label, speaker_label
+
+        self.assertEqual(camera_label("frigate_example_door"), "example door")
+        self.assertEqual(
+            speaker_label("Example One", "person1", "SPEAKER_00", "8:15 AM"),
+            "Example One",
+        )
+        self.assertEqual(
+            speaker_label(None, "person1", "SPEAKER_00", "8:15 AM"), "person1"
+        )
+        self.assertEqual(
+            speaker_label(None, None, "SPEAKER_01", "8:15 AM"),
+            "Unknown B (8:15 AM clip)",
+        )
+
+    def test_build_transcript(self):
+        from datetime import date, datetime
+
+        from transcriber.summary import ClipLines, build_transcript
+
+        t0 = datetime(2026, 11, 3, 8, 15, tzinfo=self.tz)
+        clips = [
+            ClipLines(
+                t0,
+                "frigate_example_door",
+                26.4,
+                [
+                    (t0, "Example One", "did the package come"),
+                    (t0, "Unknown B (8:15 AM clip)", "yes, by the door"),
+                ],
+            ),
+            ClipLines(t0, "frigate_example_south", 5, []),
+        ]
+        text, n, cut = build_transcript(date(2026, 11, 3), clips, self.tz, 10_000)
+        self.assertEqual((n, cut), (2, False))
+        self.assertIn("Transcript for Tuesday, November 3, 2026", text)
+        self.assertIn("[8:15 AM, example door, 26s]", text)
+        self.assertIn("8:15 AM Example One: did the package come", text)
+        self.assertNotIn("example south", text)  # no lines, no block
+        text, n, cut = build_transcript(date(2026, 11, 3), clips, self.tz, 60)
+        self.assertEqual((n, cut), (0, True))
+        self.assertIn("cut off", text)
+
+    def test_complete(self):
+        from fake_llm import FakeLLM
+
+        from transcriber.summary import SummaryError, complete
+
+        llm = FakeLLM()
+        try:
+            out = complete(llm.url, "sk-test", "claude-sonnet", "hello", 10)
+            self.assertEqual(
+                out,
+                {
+                    "content": "Overview\nA quiet day.",
+                    "model": "claude-sonnet",
+                    "input_tokens": 120,
+                    "output_tokens": 30,
+                },
+            )
+            req = llm.requests[0]
+            self.assertEqual(
+                (req["path"], req["auth"]), ("/v1/chat/completions", "Bearer sk-test")
+            )
+            self.assertEqual(req["body"]["model"], "claude-sonnet")
+            self.assertEqual(
+                [m["role"] for m in req["body"]["messages"]], ["system", "user"]
+            )
+            llm.status = 401
+            with self.assertRaisesRegex(SummaryError, "401: model not allowed"):
+                complete(llm.url, "sk-test", "claude-sonnet", "hello", 10)
+            llm.status, llm.reply = 200, None
+            with self.assertRaisesRegex(SummaryError, "no summary"):
+                complete(llm.url, "sk-test", "claude-sonnet", "hello", 10)
+        finally:
+            llm.close()
+        with self.assertRaisesRegex(SummaryError, "unreachable"):
+            complete("http://127.0.0.1:9", "k", "m", "x", 2)
+
+
 if __name__ == "__main__":
     unittest.main()
