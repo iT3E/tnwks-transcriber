@@ -3,6 +3,12 @@
 Notable changes to this repository, newest first. Each PR adds a Changie
 fragment under `.changes/unreleased/`; merging to `main` releases them.
 
+## v0.3.3 - 2026-11-09
+
+### Fixed
+
+* Dependency updates: fix(python): update fastapi to 0.162.2 (#11)
+
 ## v0.3.2 - 2026-11-09
 
 ### Fixed
