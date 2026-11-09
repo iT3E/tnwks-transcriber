@@ -6,6 +6,6 @@ paho-mqtt==2.1.0
 psycopg[binary]==3.3.7
 prometheus-client==0.26.0
 # web: the frontend's JSON API (transcriber/web.py); httpx is FastAPI's test client.
-fastapi==0.162.0
+fastapi==0.162.2
 uvicorn==0.54.0
 httpx==0.28.1
