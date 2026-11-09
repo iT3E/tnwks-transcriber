@@ -3,6 +3,12 @@
 Notable changes to this repository, newest first. Each PR adds a Changie
 fragment under `.changes/unreleased/`; merging to `main` releases them.
 
+## v0.3.2 - 2026-11-09
+
+### Fixed
+
+* Dependency updates: fix(python): update click to 8.5.1 (#10)
+
 ## v0.3.1 - 2026-11-09
 
 ### Fixed
