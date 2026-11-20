@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
 # Base image pinned by tag and digest (Debian 13 "trixie", Python 3.12;
 # whisperx 3.8 needs <3.14).
