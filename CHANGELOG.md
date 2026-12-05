@@ -3,6 +3,12 @@
 Notable changes to this repository, newest first. Each PR adds a Changie
 fragment under `.changes/unreleased/`; merging to `main` releases them.
 
+## v0.3.4 - 2026-12-05
+
+### Fixed
+
+* Dependency updates: feat(python): update filelock to 4.3.3 (#13)
+
 ## v0.3.3 - 2026-11-09
 
 ### Fixed
