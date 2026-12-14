@@ -3,6 +3,12 @@
 Notable changes to this repository, newest first. Each PR adds a Changie
 fragment under `.changes/unreleased/`; merging to `main` releases them.
 
+## v0.3.6 - 2026-12-14
+
+### Fixed
+
+* Dependency updates: fix(python): update hf-xet to 1.8.2 (#22)
+
 ## v0.3.5 - 2026-12-07
 
 ### Fixed
