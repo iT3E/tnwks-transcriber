@@ -3,6 +3,12 @@
 Notable changes to this repository, newest first. Each PR adds a Changie
 fragment under `.changes/unreleased/`; merging to `main` releases them.
 
+## v0.3.7 - 2026-12-14
+
+### Fixed
+
+* Dependency updates: fix(python): update numpy to 2.5.5 (#15)
+
 ## v0.3.6 - 2026-12-14
 
 ### Fixed
