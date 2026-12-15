@@ -3,6 +3,12 @@
 Notable changes to this repository, newest first. Each PR adds a Changie
 fragment under `.changes/unreleased/`; merging to `main` releases them.
 
+## v0.3.8 - 2026-12-15
+
+### Fixed
+
+* Dependency updates: feat(python): update grpcio to 1.86.1 (#17)
+
 ## v0.3.7 - 2026-12-14
 
 ### Fixed
