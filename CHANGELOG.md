@@ -3,6 +3,12 @@
 Notable changes to this repository, newest first. Each PR adds a Changie
 fragment under `.changes/unreleased/`; merging to `main` releases them.
 
+## v0.3.10 - 2026-12-21
+
+### Fixed
+
+* Dependency updates: fix(python): update pandas to 3.1.2 (#18)
+
 ## v0.3.9 - 2026-12-21
 
 ### Fixed
