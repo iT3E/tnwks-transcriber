@@ -2,7 +2,7 @@
 
 # Base image pinned by tag and digest (Debian 13 "trixie", Python 3.12;
 # whisperx 3.8 needs <3.14).
-ARG PYTHON_IMAGE=python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+ARG PYTHON_IMAGE=python:3.12.16-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
 
 FROM ${PYTHON_IMAGE}
 
