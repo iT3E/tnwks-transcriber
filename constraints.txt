@@ -83,7 +83,7 @@ pyannote-database==6.2.0
 pyannote-metrics==4.2.0
 pyannote-pipeline==4.1.0
 pyannoteai-sdk==0.4.0
-pydantic==2.14.2
+pydantic==2.14.4
 pydantic_core==2.50.2
 Pygments==2.21.0
 pyparsing==3.3.3
