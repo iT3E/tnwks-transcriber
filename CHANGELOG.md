@@ -3,6 +3,12 @@
 Notable changes to this repository, newest first. Each PR adds a Changie
 fragment under `.changes/unreleased/`; merging to `main` releases them.
 
+## v0.3.12 - 2026-12-28
+
+### Fixed
+
+* Dependency updates: fix(python): update pygments to 2.21.1 (#29)
+
 ## v0.3.11 - 2026-12-28
 
 ### Fixed
