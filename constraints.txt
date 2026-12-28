@@ -85,7 +85,7 @@ pyannote-pipeline==4.1.0
 pyannoteai-sdk==0.4.0
 pydantic==2.14.2
 pydantic_core==2.50.2
-Pygments==2.21.0
+Pygments==2.21.1
 pyparsing==3.3.3
 python-dateutil==4.0.0
 pytorch-lightning==2.6.6
