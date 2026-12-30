@@ -3,6 +3,12 @@
 Notable changes to this repository, newest first. Each PR adds a Changie
 fragment under `.changes/unreleased/`; merging to `main` releases them.
 
+## v0.4.0 - 2026-12-30
+
+### Changed
+
+* Dependency updates: pydantic, psycopg and three small packages, and a pinned Dockerfile syntax image
+
 ## v0.3.12 - 2026-12-28
 
 ### Fixed

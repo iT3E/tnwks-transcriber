@@ -1,3 +1,0 @@
-kind: Changed
-body: 'Dependency updates: pydantic, psycopg and three small packages, and a pinned Dockerfile syntax image'
-time: 2026-12-30T10:20:00.000000000Z
