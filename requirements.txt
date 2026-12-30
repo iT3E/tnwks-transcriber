@@ -3,7 +3,7 @@
 # none of the CUDA wheels end up in the image. Transitive pins: constraints.txt.
 whisperx==3.8.6
 paho-mqtt==2.1.0
-psycopg[binary]==3.3.7
+psycopg[binary]==3.3.11
 prometheus-client==0.26.0
 # web: the frontend's JSON API (transcriber/web.py); httpx is FastAPI's test client.
 fastapi==0.162.2
