@@ -30,7 +30,7 @@ jobs:
     name: python
     permissions:
       contents: read
-    uses: iT3E/github-workflows/.github/workflows/python.yaml@81dd48479541d3a5ef461a03d658b1f943b2f969 # v1.2.1
+    uses: iT3E/github-workflows/.github/workflows/python.yaml@2f8c252eac4847e664bee51fd11b5f56c3c50071 # v1.20.0
     with:
       python-version: "3.12"
 
@@ -40,10 +40,14 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: iT3E/github-workflows/.github/workflows/image.yaml@81dd48479541d3a5ef461a03d658b1f943b2f969 # v1.2.1
+    uses: iT3E/github-workflows/.github/workflows/image.yaml@2f8c252eac4847e664bee51fd11b5f56c3c50071 # v1.20.0
     with:
       push-main: false
       privacy-gate: history
+      # PRIVACY_TERMS from the environment privacy on runs of main and v*
+      # tags (image.yaml passes no environment to a PR run, which pushes
+      # nothing).
+      environment: privacy
       test-command: |
         bin/image-test
     secrets:
